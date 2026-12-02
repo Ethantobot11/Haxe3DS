@@ -2,42 +2,45 @@
 .SUFFIXES:
 #---------------------------------------------------------------------------------
 ifeq ($(strip $(DEVKITPRO)),)
-$(error "Please set DEVKITPRO in your environment. export DEVKITPRO=<path to>/devkitpro")
+$(error "Please set DEVKITPRO in your environment. export DEVKITPRO=<path to>devkitPro")
 endif
 
 TOPDIR ?= $(CURDIR)
 include $(DEVKITPRO)/wut/share/wut_rules
 
-WUT_ROOT := $(DEVKITPRO)/wut
-
 #---------------------------------------------------------------------------------
-TARGET		:= 	output
+TARGET		:=	output
 BUILD		:=	build
-SOURCES		:=	src
-INCLUDES	:=	include
+# HXCPP generates code in export/src. Your main.cpp wrapper is in source/
+SOURCES		:=	source export/src 
+INCLUDES	:=	source export/include
+CONTENT		:=	romfs
+ROMFS       :=  romfs
+ICON		:=	icon.png
 #---------------------------------------------------------------------------------
+
 CFLAGS		:=	-g -Wall -O2 -ffunction-sections $(MACHDEP)
-CFLAGS		+=	$(INCLUDE) -D__WIIU__ -D__WUT__ [C_DEFINES]
-CXXFLAGS	:=	$(CFLAGS) -std=c++17 -Wno-unused-function -Wno-unused-variable -Wno-sequence-point [CPP_DEFINES]
-ASFLAGS		:=	-g $(MACHDEP)
-LDFLAGS		:=	-g $(MACHDEP) $(RPXSPECS) -Wl,-Map,$(notdir $*.map)
+CFLAGS		+=	$(INCLUDE) -D__WIIU__ -D__WUT__
+CXXFLAGS	:=	$(CFLAGS) -std=gnu++17 -Wno-unused-function -Wno-unused-variable
 
-LIBS		:=	[LIBS] -lwut
+ASFLAGS		:=	-g $(ARCH)
+LDFLAGS		:=	-g $(ARCH) $(RPXSPECS) -Wl,-Map,$(notdir $*.map)
 
+# Link Haxe libraries and WUT
+LIBS		:=	-lHAXEWIIU -lhxcpp -lromfs-wiiu -lwut
 LIBDIRS		:=	$(PORTLIBS) $(WUT_ROOT)
 
 #---------------------------------------------------------------------------------
 ifneq ($(BUILD),$(notdir $(CURDIR)))
 #---------------------------------------------------------------------------------
-export OUTPUT_DIR	:=	$(CURDIR)/output
-export OUTPUT_FILE	:=	$(OUTPUT_DIR)/$(TARGET)
-export TOPDIR		:=	$(CURDIR)
-export VPATH		:=	$(foreach dir,$(SOURCES),$(CURDIR)/$(dir))
-export DEPSDIR		:=	$(CURDIR)/$(BUILD)
+
+export OUTPUT	:=	$(CURDIR)/$(TARGET)
+export TOPDIR	:=	$(CURDIR)
+export VPATH	:=	$(foreach dir,$(SOURCES),$(CURDIR)/$(dir))
+export DEPSDIR	:=	$(CURDIR)/$(BUILD)
 
 CFILES		:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
 CPPFILES	:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.cpp)))
-SFILES		:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.s)))
 
 ifeq ($(strip $(CPPFILES)),)
 	export LD	:=	$(CC)
@@ -45,58 +48,59 @@ else
 	export LD	:=	$(CXX)
 endif
 
-export SRCFILES		:=	$(CPPFILES) $(CFILES) $(SFILES)
-export OFILES 		:=	$(CPPFILES:.cpp=.o) $(CFILES:.c=.o) $(SFILES:.s=.o) libHAXEWIIU.a libhxcpp.a
-
+export OFILES_SRC	:=	$(CPPFILES:.cpp=.o) $(CFILES:.c=.o)
+export OFILES		:=	$(OFILES_SRC) libHAXEWIIU.a libhxcpp.a
 export INCLUDE		:=	$(foreach dir,$(INCLUDES),-I$(CURDIR)/$(dir)) \
-				$(foreach dir,$(LIBDIRS),-I$(dir)/include) \
-				-I$(CURDIR)/$(BUILD)
+						$(foreach dir,$(LIBDIRS),-I$(dir)/include) \
+						-I$(CURDIR)/$(BUILD)
 export LIBPATHS		:=	$(foreach dir,$(LIBDIRS),-L$(dir)/lib)
 
-.PHONY: $(BUILD) clean all bootstrap rpx wps elf
+ifneq (,$(strip $(CONTENT)))
+	export APP_CONTENT := $(TOPDIR)/$(CONTENT)
+endif
 
-all : bootstrap
+ifneq (,$(strip $(ICON)))
+	export APP_ICON := $(TOPDIR)/$(ICON)
+else ifneq (,$(wildcard $(TOPDIR)/icon.png))
+	export APP_ICON := $(TOPDIR)/icon.png
+endif
+
+.PHONY: $(BUILD) clean all wuhb rpx
+
+all: $(BUILD) $(TARGET).rpx $(TARGET).wuhb
+
+$(BUILD):
+	@[ -d $@ ] || mkdir -p $@
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 
-rpx : bootstrap
-	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile $@
-
-wps : bootstrap
-	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile $@
-
-elf : bootstrap
-	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile $@
-
-bootstrap :
-	@[ -d $(BUILD) ] || mkdir -p $(BUILD)
-	@[ -d $(OUTPUT_DIR) ] || mkdir -p $(OUTPUT_DIR)
-
-clean :
+clean:
 	@echo clean ...
-	@rm -rf $(BUILD) $(OUTPUT_DIR)
+	@rm -fr $(BUILD) $(TARGET).wuhb $(TARGET).rpx $(TARGET).elf
+
+wuhb: $(TARGET).wuhb
+rpx: $(TARGET).rpx
 
 #---------------------------------------------------------------------------------
 else
-.PHONY:	all rpx wps elf
+#---------------------------------------------------------------------------------
 
-DEPENDS		:=	$(OFILES:.o=.d)
+DEPENDS	:=	$(OFILES:.o=.d)
 
-all		:	$(OUTPUT_FILE).rpx $(OUTPUT_FILE).wps
+# Include romfs-wiiu rules
+include $(PORTLIBS_PATH)/wiiu/share/romfs-wiiu.mk
+CFLAGS		+=	$(ROMFS_CFLAGS)
+CXXFLAGS	+=	$(ROMFS_CFLAGS)
+LIBS		+=	$(ROMFS_LIBS)
+OFILES		+=	$(ROMFS_TARGET)
 
-$(OUTPUT_FILE).rpx	:	$(OUTPUT_FILE).elf
-	@echo "built ... $(notdir $@)"
+all: $(OUTPUT).rpx $(OUTPUT).wuhb
 
-$(OUTPUT_FILE).wps	:	$(OUTPUT_FILE).elf
-	@cp $< $@
-	@echo "built ... $(notdir $@)"
-
-$(OUTPUT_FILE).elf	:	$(OFILES)
-
-rpx : $(OUTPUT_FILE).rpx
-wps : $(OUTPUT_FILE).wps
-elf : $(OUTPUT_FILE).elf
+$(OUTPUT).rpx: $(OUTPUT).elf
+$(OUTPUT).wuhb: $(OUTPUT).rpx
+$(OUTPUT).elf: $(OFILES)
 
 -include $(DEPENDS)
+
 #---------------------------------------------------------------------------------
 endif
 #---------------------------------------------------------------------------------
