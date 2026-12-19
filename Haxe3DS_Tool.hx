@@ -24,7 +24,7 @@ typedef Haxe3DSProject = { var settings:H3DSP_Settings; var metadata:H3DSP_Metad
 
 class Haxe3DS_Tool {
 	static var cwd = "";
-	static var HXML_TEMP = "-cp source\n-main Main\n\n# libs\n-lib hxcpp\n\n# defines\n-D loop_unroll_max_cost=0\n-D no_ssl\n-D no_pch\n{1}\n-D HAXE_OUTPUT_PART=HAXE_CONSOLE\n-D HXCPP_SINGLE_THREADED_APP\n-D HXCPP_STACK_TRACE\n-D HXCPP_STACK_LINE\n-D static_link\n-D message.reporting=pretty\n{2}\n\n# output directory\n-cpp export";
+	static var HXML_TEMP = "-cp source\n-main Main\n\n# libs\n-lib hxcpp\n\n# defines\n-D loop_unroll_max_cost=0\n-D no_ssl\n-D no_pch\n{1}\n-D HXCPP_SINGLE_THREADED_APP\n-D HXCPP_STACK_TRACE\n-D HXCPP_STACK_LINE\n-D static_link\n-D message.reporting=pretty\n{2}\n\n# output directory\n-cpp export";
 
 	static function readConfig():Haxe3DSProject {
 		if (FileSystem.exists("3dsSettings.json")) return Json.parse(File.getContent("3dsSettings.json"));
@@ -539,7 +539,7 @@ class Haxe3DS_Tool {
 				}
 
 				var targetDefine = isWiiU ? (project.settings.compileAsPlugin ? "-D IS_WUPS_PLUGIN" : "-D IS_WUT_RPX") : (project.settings.compileAsCIA ? "-D IS_CIA" : "-D IS_3DSX");
-				var platformDefine = isWiiU ? "-D wiiu\n-D cafe\n-D HAXEWIIU\n-D sdl" : "-D nx\n-D haxe3ds";
+				var platformDefine = isWiiU ? "-D wiiu\n-D cafe\n-D HAXEWIIU\n-D sdl\n-D HAXE_OUTPUT_PART=HAXEWIIU" : "-D nx\n-D haxe3ds\n-D HAXE_OUTPUT_PART=HAXE3DS";
 				
 				HXML_TEMP = HXML_TEMP.replace("{1}", [for (lib in goodHaxeLibs) if (lib != "hxcpp") '-lib $lib\n-D ${lib.toUpperCase()}'].join("\n"));
 				HXML_TEMP = HXML_TEMP.replace("{2}", targetDefine + "\n" + platformDefine);

@@ -26,8 +26,8 @@ CXXFLAGS	:=	$(CFLAGS) -std=gnu++17 -Wno-unused-function -Wno-unused-variable
 ASFLAGS		:=	-g $(ARCH)
 LDFLAGS		:=	-g $(ARCH) $(RPXSPECS) -Wl,-Map,$(notdir $*.map)
 
-# Link Haxe libraries and WUT
-LIBS		:=	-lHAXEWIIU -lhxcpp -lromfs-wiiu -lwut
+# Link the hxcpp output library (contains the runtime) and WUT
+LIBS		:=	-lSDL2 -lromfs-wiiu -lwut -lm
 LIBDIRS		:=	$(PORTLIBS) $(WUT_ROOT)
 
 #---------------------------------------------------------------------------------
@@ -49,7 +49,7 @@ else
 endif
 
 export OFILES_SRC	:=	$(CPPFILES:.cpp=.o) $(CFILES:.c=.o)
-export OFILES		:=	$(OFILES_SRC) libHAXEWIIU.a libhxcpp.a
+export OFILES		:=	$(OFILES_SRC) libHAXEWIIU.a
 export INCLUDE		:=	$(foreach dir,$(INCLUDES),-I$(CURDIR)/$(dir)) \
 						$(foreach dir,$(LIBDIRS),-I$(dir)/include) \
 						-I$(CURDIR)/$(BUILD)
