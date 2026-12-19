@@ -539,7 +539,7 @@ class Haxe3DS_Tool {
 				}
 
 				var targetDefine = isWiiU ? (project.settings.compileAsPlugin ? "-D IS_WUPS_PLUGIN" : "-D IS_WUT_RPX") : (project.settings.compileAsCIA ? "-D IS_CIA" : "-D IS_3DSX");
-				var platformDefine = isWiiU ? "-D wiiu\n-D cafe\n-D HAXEWIIU" : "-D nx\n-D haxe3ds";
+				var platformDefine = isWiiU ? "-D wiiu\n-D cafe\n-D HAXEWIIU\n-D sdl" : "-D nx\n-D haxe3ds";
 				
 				HXML_TEMP = HXML_TEMP.replace("{1}", [for (lib in goodHaxeLibs) if (lib != "hxcpp") '-lib $lib\n-D ${lib.toUpperCase()}'].join("\n"));
 				HXML_TEMP = HXML_TEMP.replace("{2}", targetDefine + "\n" + platformDefine);
@@ -568,7 +568,7 @@ class Haxe3DS_Tool {
 							}
 							xmlContent = xmlContent.replace(key, values);
 						}
-						File.saveContent('$toolchainPath/linux-toolchain.xml', toDKPPath(xmlContent));
+						File.saveContent(isWiiU ? '$toolchainPath/wiiu-toolchain.xml' : '$toolchainPath/linux-toolchain.xml', toDKPPath(xmlContent));
 						return true;
 					} catch(error) { trace(error); return false; }
 				}, "Something went wrong!");
@@ -578,7 +578,7 @@ class Haxe3DS_Tool {
 				
 				Sys.setCwd('export');
 				
-				var makefileName = isWiiU ? (project.settings.compileAsPlugin ? "Makefile.wups" : "Makefile.wut") : "Makefile";
+				var makefileName = isWiiU ? "Makefile.wut" : "Makefile";
 				
 				trace("=== DEBUG: Makefile Selection ===");
 				trace("Platform detected: " + (isWiiU ? "Wii U" : "3DS"));
